@@ -1,6 +1,7 @@
 # Wren — 开发计划 (todo)
 
 > **状态**:🟢 **Phase 0–6 已建并合入 `main`**(2026-05-22);**P7 仅部分**(Lv4 level-gate + 对/错回应分支通,无专门崩溃引擎)。下方 §2 各 issue 的 `- [ ]` 多为历史记录,真实阶段状态以本 banner + §1 表 + 根 `CLAUDE.md` build-state 为准。
+> **🆕 2026-12 改造**:终端 `wren`(开场动画 + 配置向导 + 本地聊天)成为入口,README 重写;架构瘦身放第二阶段 → `docs/backlog.md`。
 > **来源**:`tech-lead` agent 依 `ARCHITECTURE.md §12`(决策 15,风险优先)+ `EVAL_spec.md` 拆解,2026-05-20。
 > **配套**:① 每阶段「想实现的效果 / 要过的测试 / **完整端到端样例对话**」→ `tasks/acceptance.md`;② 可被 harness 消费的评测用例库 + trace 约定 → `eval/eval_set.md`。
 > **怎么用**:每个 `- [ ]` issue = 一个 git worktree + 同名分支(命名 `p<phase>-<slug>`),见 `docs/DEV_WORKFLOW.md`。互不依赖的 issue 可并行外包给不同会话/agent。
@@ -330,3 +331,4 @@ graph TD
 - **Phase 3(`p3-memory` · 2026-05-21)**:中期记忆管线落地(events 读写/cap → Step1 涌现写 + 注入 → pipeline 落盘 + trace → Step2 自然捞 → m-memory 扩充 + 合成 Lv3)。离线 108 测试绿。真模型:机制全通 + 反污染/不硬捞 **5/5**;**间接召回是 §15#4 模型门槛** —— v4-flash ~0、v4-pro 稳,Leon 定「**保持 v4-flash + 记录限制**」,召回断言标 `blocked_until: stronger-step1-model`。详 `phase3.md` Review。
 - **Phase 4–6(`p4-6-integrated` 30a7980 → PR #8 合入 `main` · 2026-05-21~22)**:P4 world/life-sim(每日 `world/today.md` 喂 Step1、时段因果涌现)、P5 proactive(`handle_proactive_turn` + 零-LLM 预算/窗口门;live 触发经 `/tick` 调试命令)、P6 夜结算(`settle_nightly` 整体重判 level/freeze + 重写散文/core)。离线 175 测试绿。详 `phase5.md` / `phase6.md`。
 - **E2E 实测战役(2026-05-22 · 浏览器/Telegram 真机 · 详 `tasks/test_campaign_log.md`)**:以用户视角验 P1–P6 + 全关系带(Lv0/3/4/6)+ 极端 case;Track B aliveness 17/18、multiturn 13/14 全绿。修 2 bug:**BUG-2** 交互并发竞态(回错轮/气泡交错/重复作答)→ per-chat `asyncio.Lock`;**BUG-4** 夜结算 `max_tokens=2048` 截断长 JSON 致静默 no-op → `WREN_SETTLEMENT_MAX_TOKENS`(8000)。voice 调教项(P5 `[photo:…]` 占位、Lv3 钱雷时尖时软、跨天召回)标给 Leon。
+- **终端 `wren` + README 改造(2026-12-15)**:`src/wren/cli/`(开场动画、`wren setup` 向导、本地聊天 engine + 界面、`wren doctor` / `wren telegram`);Telegram 侧补上真正等待 Step1 `delay_s`;wheel 自带 canon 与 world 种子;OpenAI 兼容端点参数自适应。离线 410 测试绿。延后事项(架构瘦身、`prompts/system.py` 写死句式)记入 `docs/backlog.md`。

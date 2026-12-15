@@ -222,6 +222,21 @@ cron 扫(每 ~10–15min)+ 规则预筛(零 LLM):频率预算 / 付费+等级门
 
 ---
 
+## 11b. 终端 `wren`(2026-12)
+
+同一条 think→speak 管线,只是送达换成本地终端(`src/wren/cli/`)。
+
+- **一位本地用户**:`cli/engine.LocalChat` 调 `handle_turn` / `handle_proactive_turn`(`persist_reply=False`),`chat_id="local"`,数据在 `~/.wren/data/users/local/`(`WREN_HOME` 可改)。Telegram 用户的数据也落在同一个 home 下。
+- **延迟是真的**:Step1 的 `delay_s` × 节奏倍率(`WREN_PACE`:real = 1,quick = 0.1)。想好的回复先进 `outbox.json`(带到期时刻),到点才送达并落盘(conversation + trace,`sent.delivered_at`);中途退出不丢,下次打开补发(while you were away)。Telegram 侧同一个 `delay_s` 也真等(`bot/handlers._wait_before_reply`,`/delete` 可打断)。
+- **回执**:你的消息先 `delivered`;她 Step1 读完 → `seen 9:43 pm`;等完她定的时间 → `wren is typing` → 气泡逐个出现。已读不回时 `seen` 留在对话里。
+- **串行**:一个后台 worker 串行做所有会改她状态的事(送达到点的回复 → 合并连发跑一轮 → 闲时看 beat / 补夜结算),等价于 Telegram 的 per-chat 锁。你还在打字,就多等一会儿再把这批话送过去。
+- **主动**:同一道 `scan_for_due_beat` 零-LLM 门 + 25 分钟新近护栏;终端开着才会发生。
+- **夜结算补跑**:CLI 不常驻 → 启动时若有未结算的印象、且最后一次互动早于最近一个 ET 02:30,补一次 `settle_nightly`。
+- **露什么、不露什么**:状态栏 = 她在布鲁克林的时间 + 她此刻在干嘛(取 `today.md` `## her day` 的当前段);`/day` 看她整天的日程,`/xray` 看 Step1 独白与决定(她不知道你看得见)。**关系等级永不显示**(PRD §8)。
+- **配置**:`~/.wren/config.env`(600 权限、原子写);真实环境变量优先,仓库 `.env` 与部署方式不受影响。`wren setup`:服务商预设 → key(环境里有就提议复用,遮罩输入)→ 现场查 `/models` → 真打一通连通测试 → 节奏。`wren doctor` 逐项真查;`wren telegram` 要一个 BotFather token 后启动 bot。
+
+---
+
 ## 12. 建造顺序(决策 15 · checkable)
 
 > **现状(2026-05-22):Phase 0–6 已建并合入 `main`;Phase 7 仅部分。** 详见根 `CLAUDE.md` build-state。
@@ -233,6 +248,7 @@ cron 扫(每 ~10–15min)+ 规则预筛(零 LLM):频率预算 / 付费+等级门
 - [x] **Phase 4 — world / 因果链**:life-sim + world/today + inner_voice 演化 → 「她有自己的生活」
 - [x] **Phase 5 — 主动消息**:beat 投射 + cron + 轻判 + 延迟发送 → 「半夜找你」卧槽(live 触发经 `/tick` 调试命令;真实 cron 调度仍是 seam)
 - [x] **Phase 6 — 关系夜结算**:印象 → 裁决 level + 散文 + 长期印象(注:`settle_nightly` 需足量 `WREN_SETTLEMENT_MAX_TOKENS`,否则推理模型长 JSON 被截断致静默 no-op)
+- [x] **终端 `wren`(2026-12,不属于原 Phase 序列)**:开场动画 + 配置向导 + 本地聊天(真延迟 / 回执 / 她的日程状态栏);Telegram 由 `wren telegram` 启动;Step1 `delay_s` 在 Telegram 侧也真正执行。详 §11b。
 - [ ] **Phase 7 — Lv4 深夜脆弱** → 第一次「哭」场景(**部分**:Lv4 level-gate + 对/错回应分支已通,无专门崩溃/恢复引擎)
 - [ ] **(后续)** Lv5 暧昧 / Lv6 表白 / onboarding-polish / 商业化 / 合规收尾
 
