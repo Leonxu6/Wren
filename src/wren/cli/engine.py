@@ -86,6 +86,7 @@ class TurnResult:
     outcome: TurnOutcome
     pending: Pending | None
     error: str = ""
+    fix: str = ""  # 出错时建议怎么办
 
     @property
     def thought(self) -> str:
@@ -120,11 +121,18 @@ class Models:
         return cls(get_model("step1"), get_model("step2"), get_model("primary"), get_model("settlement"))
 
 
-def _failure(outcome: TurnOutcome) -> str:
+# 模型答了、但答出来的东西读不成她的话(JSON 坏了 / 字段不对)。别的异常都算没连上。
+_UNREADABLE = frozenset({"ValueError", "JSONDecodeError", "KeyError", "TypeError"})
+
+
+def _failure(outcome: TurnOutcome) -> tuple[str, str]:
+    """这一轮为什么没出来:(给人看的一句话, 该怎么办)。没出错 → ("", "")。"""
     for step in (outcome.trace.step1, outcome.trace.step2 or {}):
         if isinstance(step, dict) and step.get("error"):
-            return str(step["error"])
-    return ""
+            if step.get("error_type") in _UNREADABLE:
+                return "her model answered with something wren couldn't read", "say it again"
+            return f"couldn't reach her model: {step['error']}", "wren doctor"
+    return "", ""
 
 
 class LocalChat:
@@ -192,9 +200,9 @@ class LocalChat:
             CHAT_ID, text, self.store, self.models.step1, self.models.step2,
             clock=self.clock, world=world, persist_reply=False,
         )
-        err = _failure(outcome)
+        err, fix = _failure(outcome)
         if err or not (outcome.replied and outcome.bubbles):
-            return TurnResult(outcome, None, err)
+            return TurnResult(outcome, None, err, fix)
         wait = config.reply_wait_s(outcome.delay_s)
         pending = self._queue(outcome, self.wall() + timedelta(seconds=wait), "reactive")
         return TurnResult(outcome, pending)
@@ -262,9 +270,9 @@ class LocalChat:
         )
         now = self.clock.now()
         self.store.mark_considered(now, beat_fingerprint(beat))
-        err = _failure(outcome)
+        err, fix = _failure(outcome)
         if err or not (outcome.replied and outcome.bubbles):
-            return TurnResult(outcome, None, err)
+            return TurnResult(outcome, None, err, fix)
         self.store.bump_proactive_count(now)
         return TurnResult(outcome, self._queue(outcome, self.wall(), "proactive"))
 

@@ -48,6 +48,16 @@ def test_day_panel_marks_where_she_is_now() -> None:
     assert lines[-1].strip() == "└ she doesn't know you can see this."
 
 
+def test_error_block_wraps_instead_of_breaking_words() -> None:
+    text = "couldn't reach her model: parse_bubbles returned empty (malformed JSON or wrong schema)"
+    lines = [plain(ln) for ln in chat_ui.error_block(text, 60, "none")]
+    assert all(chat_ui.cells(ln) <= 59 for ln in lines)
+    assert lines[0].startswith("  ▲ couldn't reach her model:")
+    assert " ".join(ln.strip() for ln in lines).count("wrong schema)") == 1  # 整词都在
+    assert lines[-1].rstrip().endswith("· wren doctor")
+    assert not any(ln.rstrip().endswith(("wr", "malfor")) for ln in lines)
+
+
 def test_fmt_wait() -> None:
     assert chat_ui.fmt_wait(0) == "right away"
     assert chat_ui.fmt_wait(42) == "42s"

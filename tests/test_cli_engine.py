@@ -62,7 +62,16 @@ def test_model_failure_is_reported_not_disguised_as_silence(tmp_path: Path) -> N
     chat, *_ = make_chat(tmp_path, [], [])  # 空脚本 → Step1 抛
     result = chat.send("hi")
     assert result.pending is None
-    assert "script" in result.error
+    assert result.error.startswith("couldn't reach her model") and "script" in result.error
+    assert result.fix == "wren doctor"
+
+
+def test_an_unreadable_answer_is_not_called_unreachable(tmp_path: Path) -> None:
+    chat, *_ = make_chat(tmp_path, [step1()], ["   "])  # 她决定回,但 Step2 只回了空白
+    result = chat.send("hi")
+    assert result.pending is None
+    assert result.error == "her model answered with something wren couldn't read"
+    assert result.fix == "say it again"
 
 
 def test_history_reads_back_the_conversation(tmp_path: Path) -> None:

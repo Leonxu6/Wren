@@ -135,8 +135,17 @@ def divider(label: str, width: int, mode: ColorMode) -> str:
     return " " * max(2, (width - span) // 2) + paint(line, theme.FAINT, mode)
 
 
-def error_line(text: str, mode: ColorMode) -> str:
-    return "  " + paint("▲ " + text, theme.BAD, mode) + paint("  · wren doctor", theme.FAINT, mode)
+def error_block(text: str, width: int, mode: ColorMode, *, fix: str = "wren doctor") -> list[str]:
+    """出错:红色 ▲ + 按宽度折行;最后带一句怎么办(灰)。"""
+    body = wrap(text, max(10, width - 6))
+    out = ["  " + paint(("▲ " if i == 0 else "  ") + ln, theme.BAD, mode) for i, ln in enumerate(body)]
+    if fix:
+        tail = f"  · {fix}"
+        if 4 + cells(body[-1]) + cells(tail) <= width - 1:
+            out[-1] += paint(tail, theme.FAINT, mode)
+        else:
+            out.append("  " + paint("  " + tail.strip(), theme.FAINT, mode))
+    return out
 
 
 def fmt_wait(seconds: float) -> str:
@@ -436,7 +445,7 @@ class ChatApp:
             except asyncio.CancelledError:
                 raise
             except Exception as e:  # noqa: BLE001 — 一次失败不能让她整个人停摆
-                self.emit([error_line(f"something broke: {e}", self.mode)], speaker="note")
+                self.emit(error_block(f"something broke: {e}", self.width(), self.mode), speaker="note")
                 self.typing = False
                 acted = False
                 await asyncio.sleep(2)
@@ -486,7 +495,7 @@ class ChatApp:
         result: TurnResult = await self._in_thread(self.chat.send, text)
         if result.error:
             self.status = ""
-            self.emit([error_line(f"couldn't reach her model: {result.error}", self.mode)], speaker="note")
+            self.emit(error_block(result.error, self.width(), self.mode, fix=result.fix), speaker="note")
             return
         seen = f"seen {self.her_time()}"
         if result.pending is None:
