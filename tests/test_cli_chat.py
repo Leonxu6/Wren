@@ -54,6 +54,30 @@ def test_fmt_wait() -> None:
     assert chat_ui.fmt_wait(120) == "2m"
 
 
+def test_opening_wraps_to_the_terminal_instead_of_breaking_words(
+    tmp_path: Path, capsys: pytest.CaptureFixture[str], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chat, *_ = make_chat(tmp_path, [], [])
+    app = chat_ui.ChatApp(chat, mode="none")
+    monkeypatch.setattr(app, "width", lambda: 60)
+    app.opening(animate=False)
+    lines = plain(capsys.readouterr().out).splitlines()
+    assert lines and all(chat_ui.cells(ln) <= 58 for ln in lines)
+    assert any(ln.strip().endswith("Troutman.") for ln in lines)  # 「Troutman」整词落在同一行
+
+
+def test_status_bar_keeps_a_gap_when_her_activity_is_long(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    chat, *_ = make_chat(tmp_path, [], [])
+    app = chat_ui.ChatApp(chat, mode="none")
+    monkeypatch.setattr(app, "width", lambda: 60)
+    monkeypatch.setattr(app, "_activity", lambda: "shift at the coffee shop on troutman, then the studio")
+    bar = "".join(text for _style, text in app._toolbar().__pt_formatted_text__())
+    assert chat_ui.cells(bar) <= 60
+    assert "…   " in bar and bar.rstrip().endswith("/help")
+
+
 # ---------- 界面:一轮从头到尾 ----------
 
 

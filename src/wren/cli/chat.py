@@ -85,6 +85,19 @@ def wrap(text: str, width: int) -> list[str]:
     return out
 
 
+def clip(text: str, width: int) -> str:
+    """截到 width 格以内,截了就以「…」结尾。"""
+    if cells(text) <= width:
+        return text
+    out, used = "", 0
+    for ch in text:
+        if used + cells(ch) > width - 1:
+            break
+        out += ch
+        used += cells(ch)
+    return out + "…" if width > 0 else ""
+
+
 def paint(text: str, color: str, mode: ColorMode, *, bold: bool = False) -> str:
     if mode == "none" or not text:
         return text
@@ -262,22 +275,24 @@ class ChatApp:
             animate and out.isatty() and self.mode != "none" and os.getenv("WREN_NO_ANIMATION", "") != "1"
         )
         skip = not animate
+        width = self.width() - 4  # 左缩进 2 + 右边留 2:按格宽折行,不让终端从词中间断开
         with quiet_keyboard(out) if animate else contextlib.nullcontext():
             for raw in text.splitlines():
                 line = raw.strip()
                 color = theme.FAINT if line.startswith(("———", "(")) else theme.MUTED
                 if line == "Wren accepted your message request.":
                     color = theme.AMBER
-                out.write("  " + (theme.fg(color, self.mode) if self.mode != "none" else ""))
-                for ch in line:
-                    if not skip and _key_pressed():
-                        skip = True
-                    out.write(ch)
-                    if not skip:
-                        out.flush()
-                        time.sleep(0.014)
-                out.write((theme.RESET if self.mode != "none" else "") + "\n")
-                out.flush()
+                for part in wrap(line, width) if line else [""]:
+                    out.write("  " + (theme.fg(color, self.mode) if self.mode != "none" else ""))
+                    for ch in part:
+                        if not skip and _key_pressed():
+                            skip = True
+                        out.write(ch)
+                        if not skip:
+                            out.flush()
+                            time.sleep(0.014)
+                    out.write((theme.RESET if self.mode != "none" else "") + "\n")
+                    out.flush()
                 if not skip:
                     time.sleep(0.35 if not line else 0.12)
         out.write("\n")
@@ -337,10 +352,9 @@ class ChatApp:
             left += f" · {doing}"
         flags = [f for f in ("x-ray" if self.xray else "", "quick pace" if self._pace() == "quick" else "") if f]
         right = " · ".join([*flags, "/help"])
-        room = w - 4 - cells(right)
-        if cells(left) > room:
-            left = left[: max(0, room - 1)] + "…"
-        pad = max(1, w - 2 - cells(left) - cells(right) - 1)
+        gap = 3
+        left = clip(left, w - 2 - gap - cells(right) - 1)  # 左边距 2、右边留 1,两段之间至少空 3 格
+        pad = max(gap, w - 2 - cells(left) - cells(right) - 1)
         return ANSI("  " + paint(left, theme.MUTED, self.mode) + " " * pad + paint(right, theme.FAINT, self.mode))
 
     def _pace(self) -> str:
