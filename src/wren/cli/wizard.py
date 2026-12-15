@@ -54,7 +54,10 @@ def _ask_model(p: Prompter, provider: Provider, base_url: str, api_key: str, sav
             sp.succeed("couldn't list models here — type the one you want")
     previous = saved.get("WREN_MODEL", "") if saved.get("WREN_PROVIDER") == provider.key else ""
     if models:
-        ordered = order_models(models, provider.chat_model, previous)[:8]
+        # 推荐的那个总放第一:服务商的列表里不一定有它(老 id 往往还能用,只是不再列出来),
+        # 紧接着的连通测试会真打一次,不通再换。
+        offered = list(dict.fromkeys([provider.chat_model, *models])) if provider.chat_model else models
+        ordered = order_models(offered, provider.chat_model, previous)[:8]
         options = [
             Option(m, m, "recommended" if m == provider.chat_model else "your last pick" if m == previous else "")
             for m in ordered

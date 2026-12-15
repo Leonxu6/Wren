@@ -35,6 +35,7 @@ class ScriptedPrompter:
         self.answers = {k: (list(v) if isinstance(v, list) else [v]) for k, v in answers.items()}
         self.asked: list[str] = []
         self.log: list[str] = []
+        self.options: dict[str, list[Option[Any]]] = {}
 
     def _next(self, title: str) -> Any:
         self.asked.append(title)
@@ -44,6 +45,7 @@ class ScriptedPrompter:
         raise AssertionError(f"unexpected question: {title!r}")
 
     def select(self, title: str, options: list[Option[Any]], *, default: int = 0, hint: str = "") -> Any:
+        self.options[title] = options
         want = self._next(title)
         for o in options:
             if o.value == want or getattr(o.value, "key", None) == want:
@@ -118,6 +120,27 @@ def test_wizard_first_run_deepseek_happy_path(offline_provider: Callable[..., No
     assert os.environ["WREN_MODEL"] == "deepseek-v4-flash"  # 存完立刻生效
     assert os.environ["WREN_REPLY_DELAY_SCALE"] == "0.1"
     assert "outro: Wren accepted your message request." in p.log
+
+
+def test_wizard_still_recommends_her_model_when_the_list_leaves_it_out(
+    offline_provider: Callable[..., None],
+) -> None:
+    offline_provider(models=["deepseek-flash", "deepseek-v4-pro"])  # DeepSeek 2026-12 的真实列表
+    p = ScriptedPrompter(
+        {
+            "18 or older": True,
+            "Which model should run her": "deepseek",
+            "API key": "sk-test-0123456789",
+            "Which model?": "deepseek-v4-flash",
+            "How should her replies arrive": "real",
+        }
+    )
+    assert wizard.run(p, first_run=True) is True  # type: ignore[arg-type]
+    first = p.options["Which model?"][0]
+    assert (first.value, first.hint) == ("deepseek-v4-flash", "recommended")
+    cfg = home.read_config()
+    assert cfg["WREN_MODEL"] == "deepseek-v4-flash"
+    assert cfg["WREN_SETTLEMENT_MODEL"] == "deepseek-v4-pro"
 
 
 def test_wizard_retries_after_a_failed_ping(offline_provider: Callable[..., None]) -> None:
