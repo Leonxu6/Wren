@@ -53,6 +53,85 @@ async def test_handle_and_send_emits_bubbles_and_trace(data_root: Path) -> None:
     assert len(read_traces(UserStore("555", data_root).dir)) == 1  # 落了 trace
 
 
+def _step1_replying_after(delay_s: int) -> FakeChatModel:
+    return FakeChatModel(
+        script=[
+            json.dumps(
+                {"monologue": "busy", "reply": True, "delay_s": delay_s, "impression": "", "memory": []}
+            )
+        ]
+    )
+
+
+async def test_reply_waits_out_the_delay_she_decided(data_root: Path) -> None:
+    """Step1 的 delay_s 必须真被等待:第一次 sleep 就是这段「晾着」,之后才有 typing。"""
+    waits: list[float] = []
+
+    async def record(seconds: float) -> None:
+        waits.append(seconds)
+
+    bot = _bot()
+    s2 = FakeChatModel(script=[json.dumps({"messages": ["mid-shift", "later"]})])
+    out = await _handle_and_send(
+        560, "you around?", bot, s1_model=_step1_replying_after(42), s2_model=s2, sleeper=record
+    )
+    assert out.replied
+    assert waits[0] == 42.0  # 先晾 42s,再开始打字
+    assert len(waits) == 1 + 2  # + 每个气泡前的 typing 停顿
+    assert bot.send_message.await_count == 2
+
+
+async def test_reply_delay_scale_compresses_the_wait(
+    data_root: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    monkeypatch.setenv("WREN_REPLY_DELAY_SCALE", "0.1")
+    waits: list[float] = []
+
+    async def record(seconds: float) -> None:
+        waits.append(seconds)
+
+    s2 = FakeChatModel(script=[json.dumps({"messages": ["ok"]})])
+    await _handle_and_send(
+        561, "hey", _bot(), s1_model=_step1_replying_after(300), s2_model=s2, sleeper=record
+    )
+    assert waits[0] == pytest.approx(30.0)
+
+
+async def test_delete_cancels_a_reply_she_is_sitting_on(data_root: Path) -> None:
+    """/delete 不能排在一次 10 分钟的等待后面:它作废这条回复,in-flight turn 立刻放锁。"""
+    import asyncio
+
+    from wren.bot.handlers import _chat_lock
+
+    async def long_wait(seconds: float) -> None:
+        await asyncio.sleep(3600)
+
+    bot = _bot()
+    s2 = FakeChatModel(script=[json.dumps({"messages": ["never sent"]})])
+
+    async def locked_turn() -> None:
+        async with _chat_lock(562):
+            await _handle_and_send(
+                562, "hello?", bot, s1_model=_step1_replying_after(600), s2_model=s2,
+                sleeper=long_wait,
+            )
+
+    turn = asyncio.create_task(locked_turn())
+    await asyncio.sleep(0.05)  # turn 已进入等待
+    update = MagicMock()
+    update.effective_chat.id = 562
+    context = MagicMock()
+    context.bot.send_message = AsyncMock()
+    context.job_queue.get_jobs_by_name = MagicMock(return_value=[])
+    context.chat_data = {}
+
+    await asyncio.wait_for(cmd_delete(update, context), timeout=2.0)
+    await asyncio.wait_for(turn, timeout=2.0)
+    assert bot.send_message.await_count == 0  # 那条回复从没发出
+    assert not UserStore("562", data_root).dir.exists()
+    context.bot.send_message.assert_called_once()  # 只有 /delete 的回执
+
+
 async def test_silence_sends_nothing_but_traces(data_root: Path) -> None:
     bot = _bot()
     s1 = FakeChatModel(

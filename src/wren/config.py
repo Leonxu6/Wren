@@ -133,6 +133,29 @@ def max_tokens() -> int:
     return int(os.getenv("WREN_MAX_TOKENS", "2048"))
 
 
+# Step1 的 delay_s 已被 parse_step1 夹到 [0, 600];这里再兜一层,任何调用方都不会等过 10 分钟。
+REPLY_DELAY_CAP_S = 600
+
+
+def reply_delay_scale() -> float:
+    """她「先晾多久」的倍率:Step1 决定的 delay_s × 本值 = 真实等待(秒)。
+
+    1.0(默认)= 她决定等多久就等多久 —— 不秒回是产品承诺,不是装饰。
+    <1 = 压缩等待(本地试玩 / 录演示);0 = 不等(测试)。坏值 / 负数 → 回落 1.0 / 0。
+    """
+    raw = os.getenv("WREN_REPLY_DELAY_SCALE", "").strip()
+    try:
+        scale = float(raw) if raw else 1.0
+    except ValueError:
+        return 1.0
+    return max(0.0, scale)
+
+
+def reply_wait_s(delay_s: int) -> float:
+    """把 Step1 的 delay_s 换成发送端真正要等的秒数(夹 [0, 600] 再乘倍率)。"""
+    return min(REPLY_DELAY_CAP_S, max(0, delay_s)) * reply_delay_scale()
+
+
 def settlement_max_tokens() -> int:
     # 夜结算输出整段长 JSON(level+freeze+prose+core+unresolved)+ 强档推理模型(reasoning_tokens 占用大)。
     # 2048 会把 JSON 截在 prose/core 之间 → parse 失败 → 全字段静默回落旧值(夜结算变 no-op,关系永不更新)。

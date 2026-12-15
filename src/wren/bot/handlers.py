@@ -30,6 +30,28 @@ from ..onboarding import static_copy
 from .limits import model_call_exhausted, rate_limited
 from .sender import Sleeper, send_bubbles
 
+# 正在「晾着你」的回复:chat_id → 取消信号。/delete 先拉响它再去拿 per-chat 锁,
+# 否则一次 10 分钟的等待会让 /delete 也排队 10 分钟。
+_reply_waits: dict[int, asyncio.Event] = {}
+
+
+async def _wait_before_reply(chat_id: int, seconds: float, sleeper: Sleeper) -> bool:
+    """等她自己决定的那段时间(Step1 delay_s)。返回 False = 等待中被 /delete 打断,回复作废。"""
+    if seconds <= 0:
+        return True
+    cancel = asyncio.Event()
+    _reply_waits[chat_id] = cancel
+    sleep_task = asyncio.ensure_future(sleeper(seconds))
+    cancel_task = asyncio.ensure_future(cancel.wait())
+    try:
+        await asyncio.wait({sleep_task, cancel_task}, return_when=asyncio.FIRST_COMPLETED)
+    finally:
+        for task in (sleep_task, cancel_task):
+            task.cancel()
+        if _reply_waits.get(chat_id) is cancel:
+            del _reply_waits[chat_id]
+    return not cancel.is_set()
+
 
 async def _handle_and_send(
     chat_id: int,
@@ -63,6 +85,10 @@ async def _handle_and_send(
         persist_reply=False,
     )
     if outcome.replied and outcome.bubbles:
+        # 她决定先晾你多久(delay_s)就真等多久再开口。此前 delay_s 只落 trace、从没执行,
+        # 「不秒回」只停在纸面上。等待期间不发 typing —— 她还没开始打字。
+        if not await _wait_before_reply(chat_id, config.reply_wait_s(outcome.delay_s), sleeper):
+            return outcome  # 等待中被 /delete 打断:不发、不落盘(目录随即被删)
         try:
             await send_bubbles(
                 bot,
@@ -159,7 +185,8 @@ async def cmd_delete(update: Any, context: Any) -> None:
 
     顺序:
     1. **先**取消同 chat 的 debounce job(否则 in-flight `_handle_and_send` 在
-       `store.init_user()` 时会**重建**刚被删的目录,#34)
+       `store.init_user()` 时会**重建**刚被删的目录,#34);并作废她正在「晾着」的回复
+       (in-flight turn 不必把 delay 等完才放锁)
     2. **再**进 `_chat_lock(chat_id)`,等任何 in-flight turn 跑完才动手
     3. 锁内清 buffer
     4. 删 user dir
@@ -171,6 +198,9 @@ async def cmd_delete(update: Any, context: Any) -> None:
     if getattr(context, "job_queue", None):
         for job in context.job_queue.get_jobs_by_name(f"debounce-{chat_id}"):
             job.schedule_removal()
+    pending = _reply_waits.get(chat_id)
+    if pending is not None:
+        pending.set()  # 她正晾着的那条回复作废,in-flight turn 立刻放锁
     async with _chat_lock(chat_id):
         if hasattr(context, "chat_data"):
             context.chat_data["buffer"] = []
