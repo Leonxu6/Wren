@@ -76,7 +76,7 @@ def static_lines(mode: ColorMode, columns: int) -> list[str]:
 
 
 @contextlib.contextmanager
-def _quiet_keyboard(stream: TextIO) -> Iterator[None]:
+def quiet_keyboard(stream: TextIO) -> Iterator[None]:
     """动画期间:关回显 + 藏光标;结束丢弃期间的按键。非 TTY / 无 termios(Windows)则只藏光标。"""
     fd: int | None = None
     saved = None
@@ -178,7 +178,7 @@ def play(
         out.write("\n".join(static_lines(m, cols)) + "\n\n")
         out.flush()
         return
-    with _quiet_keyboard(out):
+    with quiet_keyboard(out):
         _animate(out, m, style)
     out.write("\n")
     out.flush()
