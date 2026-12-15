@@ -272,6 +272,7 @@ def test_step2_malformed_output_goes_silence_no_send(data_root: Path) -> None:
     assert traces[0]["step2"].get("stage") == "step2"
     err = traces[0]["step2"].get("error", "").lower()
     assert "empty" in err or "malformed" in err
+    assert traces[0]["step2"]["raw_out"] == _S2_MALFORMED  # 原文只进 trace,供复盘
 
 
 def test_step2_plain_error_text_does_not_become_bubbles(data_root: Path) -> None:

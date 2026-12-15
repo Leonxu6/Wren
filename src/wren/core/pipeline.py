@@ -97,11 +97,14 @@ def _write_failure_trace(
     model: ChatModel,
     step1_dict: dict[str, Any] | None = None,
     kind: str = "reactive",
+    raw: str | None = None,
 ) -> TurnTrace:
     """统一 failure trace writer(#53):reactive + proactive 公用同一 schema。
 
     stage='step1':step1 抛 → 写 step1=failure_dict + step2=None + sent=None
     stage='step2':step2 抛 → 写 step1=step1_dict(成功) + step2=failure_dict + sent=None
+    raw:模型答了但读不成气泡时的原文 —— 只进 trace 供复盘(看得出是空白、截断还是字段不对),
+    绝不进对话、绝不发出去(#31)。
     """
     if stage == "step1":
         step1 = _failure_step_dict("step1", error, model)
@@ -111,6 +114,8 @@ def _write_failure_trace(
             raise ValueError("step2 failure 必须提供 step1_dict(它已成功)")
         step1 = step1_dict
         step2 = _failure_step_dict("step2", error, model)
+        if raw is not None:
+            step2["raw_out"] = raw
     else:
         raise ValueError(f"unknown failure stage {stage!r}")
     trace = TurnTrace(turn_id, chat_id, ts, user_text, rel, step1, step2, sent=None, kind=kind)
@@ -206,7 +211,7 @@ def handle_turn(
         trace = _write_failure_trace(
             store, turn_id, chat_id, ts, user_text, rel,
             stage="step2", error=ValueError("parse_bubbles returned empty (malformed JSON or wrong schema)"),
-            model=s2_model, step1_dict=step1_dict,
+            model=s2_model, step1_dict=step1_dict, raw=s2.raw,
         )
         return TurnOutcome(False, [], s1.delay_s, 0, [], trace)
 
@@ -317,7 +322,7 @@ def handle_proactive_turn(
             store, turn_id, chat_id, ts, None, rel,
             stage="step2",
             error=ValueError("parse_bubbles returned empty (malformed JSON or wrong schema)"),
-            model=s2_model, step1_dict=step1_dict, kind="proactive",
+            model=s2_model, step1_dict=step1_dict, kind="proactive", raw=s2.raw,
         )
         return TurnOutcome(False, [], s1.delay_s, 0, [], trace)
 
