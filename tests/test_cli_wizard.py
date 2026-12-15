@@ -119,7 +119,7 @@ def test_wizard_first_run_deepseek_happy_path(offline_provider: Callable[..., No
     assert cfg["WREN_PACE"] == "quick"
     assert os.environ["WREN_MODEL"] == "deepseek-v4-flash"  # 存完立刻生效
     assert os.environ["WREN_REPLY_DELAY_SCALE"] == "0.1"
-    assert "outro: Wren accepted your message request." in p.log
+    assert "outro: All set. She doesn't know you yet." in p.log
 
 
 def test_wizard_still_recommends_her_model_when_the_list_leaves_it_out(
@@ -138,6 +138,7 @@ def test_wizard_still_recommends_her_model_when_the_list_leaves_it_out(
     assert wizard.run(p, first_run=True) is True  # type: ignore[arg-type]
     first = p.options["Which model?"][0]
     assert (first.value, first.hint) == ("deepseek-v4-flash", "recommended")
+    assert "ok: 3 models available" in p.log  # 数的是真能选的那几个
     cfg = home.read_config()
     assert cfg["WREN_MODEL"] == "deepseek-v4-flash"
     assert cfg["WREN_SETTLEMENT_MODEL"] == "deepseek-v4-pro"
