@@ -5,8 +5,8 @@
 
 - 真模型:用你 ~/.wren/config.env 里配好的服务商 / key / 模型(先自己跑一次 `wren setup`)。
   key 只经环境变量交给被录的进程;向导会问「用环境里的 $DEEPSEEK_API_KEY 吗」,屏幕上只有变量名。
-- 独立的家:WREN_HOME = scripts/demo/out/home,每次清空。录到的是真正的第一次见面,
-  你自己 ~/.wren 里的对话不受影响。
+- 独立的家:被录进程的 HOME = scripts/demo/out/home(每次清空),所以画面上是真实用户看到的
+  ~/.wren/...,录到的也是真正的第一次见面;你自己 ~/.wren 里的对话不受影响。
 - 你这边说的话写在下面;她那边全是模型当场的回答,一个字没改。
 - 第一段:开场动画 → 配置向导 → 第一次见面 → 聊几句 → /xray → /day → 切回真实节奏,发一句就关掉。
   第二段:等她定的回复时间过去,重新打开 —— 她的回复在「while you were away」下面等着。
@@ -32,8 +32,8 @@ from wren.cli import providers  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[2]
 OUT = ROOT / "scripts" / "demo" / "out"
-HOME = OUT / "home"
-USER_DIR = HOME / "data" / "users" / "local"
+HOME = OUT / "home"  # 被录进程的 HOME
+USER_DIR = HOME / ".wren" / "data" / "users" / "local"
 COLS, ROWS = 80, 36
 
 # 你说的话(她怎么回 = 模型当场决定)。有开场、有一个她未必同意的说法、有一句廉价的夸奖。
@@ -100,7 +100,7 @@ class Take:
             self.s.close()
 
 
-def first_run(env: dict[str, str], provider: providers.Provider, model: str) -> float | None:
+def first_run(env: dict[str, str], provider: providers.Provider) -> float | None:
     """第一段。返回她那条还没送达的回复的到期时刻(unix 秒);她已读不回 / 已经送达则返回 None。"""
     t = Take(env)
     s = t.s
@@ -119,16 +119,8 @@ def first_run(env: dict[str, str], provider: providers.Provider, model: str) -> 
     s.pause(1.0)
     s.press("enter")
     s.wait_for(r"Which model\?|Model id", timeout=60)
-    s.pause(1.0)
-    if "Which model?" in s.text():
-        for _ in range(12):  # 光标停在你配置的那个模型上
-            if model in next((ln for ln in s.text().splitlines() if "●" in ln), ""):
-                break
-            s.press("down")
-            s.pause(0.25)
-    else:
-        s.type(model, cps=20)
-    s.press("enter")
+    s.pause(1.2)
+    s.press("enter")  # 推荐的那个(她的语气是在它上面调的)
     s.wait_for(r"How should her replies arrive", timeout=90)
     s.pause(1.2)
     s.press("down")  # Compressed:同样的决定,每段等待缩到十分之一
@@ -176,16 +168,15 @@ def main() -> None:
     provider = providers.by_key(cfg.get("WREN_PROVIDER", "deepseek"))
     if provider.key == "custom" or not provider.key_envs:
         sys.exit("演示走「环境里已有 key」那条路,需要 DeepSeek / OpenAI / Anthropic / OpenRouter 之一。")
-    model = cfg.get("WREN_MODEL", provider.chat_model)
     shutil.rmtree(OUT, ignore_errors=True)
     HOME.mkdir(parents=True)
-    env = term.env_for_recording({"WREN_HOME": str(HOME), provider.key_envs[0]: cfg["WREN_API_KEY"]})
+    env = term.env_for_recording({"HOME": str(HOME), provider.key_envs[0]: cfg["WREN_API_KEY"]})
     for name in ("HTTPS_PROXY", "HTTP_PROXY", "ALL_PROXY", "NO_PROXY", "https_proxy", "http_proxy", "all_proxy"):
         if os.environ.get(name):
             env[name] = os.environ[name]
 
     marks: dict[str, float] = {}
-    due = first_run(env, provider, model)
+    due = first_run(env, provider)
     closed = time.time()
     if due is not None:
         time.sleep(max(0.0, due - time.time()) + 3)
