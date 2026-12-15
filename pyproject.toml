@@ -37,6 +37,11 @@ build-backend = "hatchling.build"
 [tool.hatch.build.targets.wheel]
 packages = ["src/wren"]
 
+# 她的人设(canon)与世界种子随 wheel 走 —— `uv tool install` 装好就能开聊,不依赖仓库 checkout。
+[tool.hatch.build.targets.wheel.force-include]
+"canon" = "wren/_seed/canon"
+"world/life_arcs.md" = "wren/_seed/world/life_arcs.md"
+
 [tool.ruff]
 target-version = "py311"
 line-length = 100

@@ -32,8 +32,20 @@ PROACTIVE_CAT_THRESHOLD = 0.95  # 主动反谄媚零容忍(主动 ping 的过度
 PROACTIVE_WEEKLY_CAP = {0: 0, 1: 0, 2: 3}
 PROACTIVE_DAILY_CAP = {3: 1, 4: 2, 5: 3, 6: 3}
 
-CANON_DIR = PROJECT_ROOT / "canon"
-WORLD_DIR = PROJECT_ROOT / "world"  # 全局 life skeleton(today.md 生成态 / life_arcs.md 手写种子)
+# wheel 安装(`uv tool install`)时 canon/ 与 world 种子随包放在 wren/_seed/(pyproject force-include);
+# 源码 checkout 仍直接读仓库根 —— 改 canon 即时生效,不必重装。
+_SEED_DIR = Path(__file__).resolve().parent / "_seed"
+
+
+def repo_or_seed(name: str, *, project_root: Path = PROJECT_ROOT, seed_dir: Path = _SEED_DIR) -> Path:
+    """仓库根下有 `name/` 就用它(源码 checkout),否则用包内种子(wheel 安装)。"""
+    repo = project_root / name
+    return repo if repo.is_dir() else seed_dir / name
+
+
+IS_SOURCE_CHECKOUT = (PROJECT_ROOT / "pyproject.toml").is_file() and (PROJECT_ROOT / "canon").is_dir()
+CANON_DIR = repo_or_seed("canon")
+WORLD_DIR = repo_or_seed("world")  # 全局 life skeleton(today.md 生成态 / life_arcs.md 手写种子)
 CORPUS_PATH = PROJECT_ROOT / "eval" / "corpus" / "single_turn.yaml"
 MULTITURN_CORPUS_PATH = PROJECT_ROOT / "eval" / "corpus" / "multi_turn.yaml"
 ALIVENESS_CORPUS_PATH = PROJECT_ROOT / "eval" / "corpus" / "aliveness.yaml"
@@ -173,19 +185,32 @@ def debounce_seconds() -> float:
     return float(os.getenv("WREN_DEBOUNCE_S", "4"))
 
 
+def wren_home() -> Path:
+    """本机的 Wren 家目录(CLI 配置 + 她的世界 + 对话),默认 ~/.wren;WREN_HOME 可覆盖。"""
+    raw = os.getenv("WREN_HOME", "").strip()
+    return Path(raw).expanduser() if raw else Path.home() / ".wren"
+
+
 def data_root() -> Path:
     # 防御:.env 里 `WREN_DATA_ROOT=   # 注释` 的行内注释可能被 dotenv 吞进值,
     # 空白 / 以 # 开头的值视作未设(否则会建出怪目录,如 `# 留空 → .`)。
     override = os.getenv("WREN_DATA_ROOT", "").strip()
     if not override or override.startswith("#"):
-        return PROJECT_ROOT / "data" / "users"
+        # 源码 checkout 沿用仓库内 data/users(部署 / 运维脚本都认这里);wheel 安装 → ~/.wren
+        if IS_SOURCE_CHECKOUT:
+            return PROJECT_ROOT / "data" / "users"
+        return wren_home() / "data" / "users"
     return Path(override)
 
 
 def world_root() -> Path:
-    """全局 world/ 目录(一个 Wren 一条命)。WREN_WORLD_ROOT 可覆盖 → eval 隔离 today/yesterday。"""
-    override = os.getenv("WREN_WORLD_ROOT")
-    return Path(override) if override else WORLD_DIR
+    """全局 world/ 目录(一个 Wren 一条命)。WREN_WORLD_ROOT 可覆盖 → eval 隔离 today/yesterday。
+
+    wheel 安装时绝不写进 site-packages 的种子目录,而是 ~/.wren/world。"""
+    override = os.getenv("WREN_WORLD_ROOT", "").strip()
+    if override:
+        return Path(override)
+    return WORLD_DIR if IS_SOURCE_CHECKOUT else wren_home() / "world"
 
 
 def telegram_token() -> str | None:
