@@ -13,6 +13,7 @@ dependencies = [
 ]
 
 [project.scripts]
+wren = "wren.cli.main:main"  # 终端里和她聊(首次运行自动进配置向导)
 wren-harness = "wren.eval.harness:main"
 wren-multiturn = "wren.eval.multiturn:main"
 wren-aliveness = "wren.eval.aliveness:main"
