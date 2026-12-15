@@ -6,6 +6,10 @@
 不同供应商对参数的容忍度不同:有的推理模型拒收 `max_tokens`(要 `max_completion_tokens`)、
 拒收非默认 `temperature`、或不支持 `response_format`。遇到这类 400 就按报错调整参数重试,
 并记住调整(同一实例后续调用直接用对的参数)—— 换供应商仍是改 .env、零代码。
+
+JSON 模式偶尔只回空白(DeepSeek 文档原话:may occasionally return empty content;
+2026-12 实测同一个 Step2 请求 12 次里 4 次只回空格)。空白不是她的决定,是供应商抽风:
+要 JSON 却拿到空白就原样再问,最多 _BLANK_JSON_RETRIES 次,不让她的回复凭空消失。
 """
 
 from __future__ import annotations
@@ -21,6 +25,7 @@ if TYPE_CHECKING:
     from openai.types.chat import ChatCompletionMessageParam
 
 _MAX_ADAPTATIONS = 3
+_BLANK_JSON_RETRIES = 2
 
 
 class OpenAICompatModel:
@@ -70,6 +75,30 @@ class OpenAICompatModel:
             [{"role": m.role, "content": m.content} for m in messages],
         )
         start = time.monotonic()
+        for _ in range(_BLANK_JSON_RETRIES + 1):
+            resp = self._create(oai_messages, temperature, max_tokens, response_format, seed)
+            text = resp.choices[0].message.content or ""
+            if text.strip() or response_format != "json":
+                break
+        latency_ms = int((time.monotonic() - start) * 1000)
+        usage = resp.usage
+        return ChatResult(
+            text=text,
+            model=self.model,
+            prompt_tokens=usage.prompt_tokens if usage else None,
+            completion_tokens=usage.completion_tokens if usage else None,
+            latency_ms=latency_ms,
+        )
+
+    def _create(
+        self,
+        messages: list[ChatCompletionMessageParam],
+        temperature: float,
+        max_tokens: int | None,
+        response_format: ResponseFormat,
+        seed: int | None,
+    ) -> Any:
+        """发一次请求;端点拒收某个参数(400)就按报错调整后重发。"""
         for attempt in range(_MAX_ADAPTATIONS + 1):
             # 只在需要时带 response_format/seed,避开 SDK 重载里 NotGiven/Omit 的版本差异
             extra: dict[str, Any] = {self._token_param: max_tokens or self._default_max_tokens}
@@ -80,20 +109,8 @@ class OpenAICompatModel:
             if seed is not None and "seed" not in self._dropped:
                 extra["seed"] = seed
             try:
-                resp = self._client.chat.completions.create(
-                    model=self.model, messages=oai_messages, **extra
-                )
-                break
+                return self._client.chat.completions.create(model=self.model, messages=messages, **extra)
             except BadRequestError as e:
                 if attempt >= _MAX_ADAPTATIONS or not self._adapt(e):
                     raise
-        latency_ms = int((time.monotonic() - start) * 1000)
-        text = resp.choices[0].message.content or ""
-        usage = resp.usage
-        return ChatResult(
-            text=text,
-            model=self.model,
-            prompt_tokens=usage.prompt_tokens if usage else None,
-            completion_tokens=usage.completion_tokens if usage else None,
-            latency_ms=latency_ms,
-        )
+        raise AssertionError("unreachable")  # 循环要么 return 要么 raise
