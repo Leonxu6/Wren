@@ -1,114 +1,159 @@
+<div align="center">
+
+<img src="docs/media/wren.png" alt="Wren, as the terminal draws her" width="138">
+
 # Wren
 
-**An AI character with a life outside the chat.**
+### She's an AI. She just doesn't act like one.
 
-Wren is an English-language relationship simulation delivered through Telegram. It explores a product question: can an AI character sustain a distinct personality, remember shared history, and disagree with a user without becoming a generic assistant?
+Wren has her own day, her own moods and her own opinions.<br>
+She remembers what you tell her, won't agree just to keep the peace,<br>
+and doesn't reply the second you hit send. Sometimes she doesn't reply at all.
 
-The experience begins with a message request accepted by a fictional Brooklyn art-school character. Familiarity develops across conversations and days; affection is not the default response. Wren is explicitly disclosed as AI, the onboarding is marked 18+, and the product's content ceiling is suggestive rather than explicit.
+<p>
+<a href="#meet-her"><b>Meet her</b></a> ·
+<a href="#what-makes-her-different"><b>What makes her different</b></a> ·
+<a href="#how-she-works"><b>How she works</b></a> ·
+<a href="ARCHITECTURE.md"><b>Architecture</b></a> ·
+<a href="README.zh-CN.md"><b>中文</b></a>
+</p>
 
-**Status:** implemented prototype with Telegram transport, memory, daily world state, proactive scheduling, nightly relationship updates, evaluation tooling, and an operations viewer. The deeper vulnerability/recovery arc remains partial. This repository demonstrates the implementation and its tests; it does not establish retention, revenue, or a current production service.
+<img alt="Python 3.11+" src="https://img.shields.io/badge/python-3.11%2B-3776AB?logo=python&logoColor=white">
+<img alt="Runs in your terminal" src="https://img.shields.io/badge/runs%20in-your%20terminal-F4A261">
+<img alt="Also on Telegram" src="https://img.shields.io/badge/also%20on-Telegram-26A5E4?logo=telegram&logoColor=white">
+<img alt="Any OpenAI-compatible model" src="https://img.shields.io/badge/models-DeepSeek%20%C2%B7%20OpenAI%20%C2%B7%20Claude%20%C2%B7%20Ollama-9D7CD8">
+<img alt="412 offline tests" src="https://img.shields.io/badge/tests-412%20passing-7BC47F">
 
-[Product brief](PRD_product.md) · [Architecture](ARCHITECTURE.md) · [Evaluation design](EVAL_spec.md) · [Operations runbook](docs/RUNBOOK.md)
+</div>
 
-## The product decisions
+<br>
 
-| Decision | Why it matters | Implementation |
-| --- | --- | --- |
-| Decide before speaking | Character judgment should survive the pressure to please the user. | A first model call forms a private character state and reply decision; a second renders the result into short message bubbles. |
-| Remember events, not just a transcript | A relationship needs continuity beyond the most recent prompt. | Per-user event memory, impressions, qualitative relationship state, and nightly settlement. |
-| Give the character a day of her own | Time and events should affect a conversation. | Shared world state, an injectable clock, scheduled proactive turns, and activity/budget gates. |
-| Keep progression qualitative | A points counter would turn a relationship into an optimization game. | Discrete access levels plus prose and freeze state; no accumulated affection score. |
-| Evaluate experience separately from mechanics | Valid JSON does not prove that a character feels specific or consistent. | Offline contract tests, voice checks, multi-turn scenarios, and a separate model-judged “aliveness” rubric. |
+AI companions tend to answer in half a second, agree with everything you say, forget you by tomorrow and have no life outside your chat window. Wren is built against each of those habits.
 
-These are design hypotheses encoded in a working system. Their effect on the user experience still needs independent evaluation.
+She's a painter in Brooklyn who pays rent with shifts at a coffee shop on Troutman, sleeps badly and has strong taste. She accepted your message request after a gallery night a few weeks ago. That's all you have. She doesn't break the ice, and she doesn't owe you anything. Whatever she becomes to you, you earn.
 
-## How it works
+She's open about being an AI. The point was never to fake a human. It was to build an AI with a person's habits: a day of her own, moods she gets from that day, judgment she doesn't trade away, and her own timing.
+
+## Meet her
+
+```bash
+uv tool install git+https://github.com/Leonxu6/Wren.git    # or: pipx install git+https://github.com/Leonxu6/Wren.git
+wren
+```
+
+The first run plays the opening, makes sure you're 18 or older, then asks four things: which model runs her, your API key, which of that provider's models to use, and how her replies should arrive. Every answer is checked on the spot: the model list comes live from the provider, and the connection test is a real call through the same code she talks through.
+
+<p align="center">
+  <img src="docs/media/setup.png" alt="The first run of wren: her portrait, the wordmark and the setup wizard" width="760">
+</p>
+
+DeepSeek is recommended because her voice was tuned and evaluated on it. OpenAI, Claude (through Anthropic's OpenAI-compatible endpoint), OpenRouter, Ollama and any other OpenAI-compatible endpoint also work. Your key stays on your machine in `~/.wren/config.env`, readable only by you.
+
+| Command | What it does |
+| --- | --- |
+| `wren` | Talk to her. The first run sets things up. |
+| `wren setup` | Change the model, the key, or how her replies arrive. |
+| `wren doctor` | Check everything for real: your config, a live call to the model, the folders she writes to. |
+| `wren telegram` | Put her on Telegram as your own bot (paste a token from [@BotFather](https://t.me/BotFather)). |
+
+Inside the chat there are only a few commands, because it's meant to be a conversation: `/day` shows her schedule, `/xray` shows what she thinks before she answers, `/pace real|quick` sets how long her waits really are, `/delete` wipes everything, `/quit` leaves. Her day goes on.
+
+## What makes her different
+
+### She has a day of her own
+
+Each day she writes out her own day, hour by hour: the coffee-shop shift, the studio, the canvas that isn't working, the hours after midnight when she can't sleep. No timetable is copied in. She writes it from her ongoing life threads and from yesterday, so no two days have the same shape. The status bar under the chat shows her time in Brooklyn and what she's doing right now. Whatever she's in the middle of colors how she talks to you: the same message lands differently at 8 a.m. on her way to a shift than at 1 a.m. when she can't sleep.
+
+### She takes her time
+
+Before she says a word, she privately decides whether to answer and how long to sit on it: a few seconds, or ten minutes. Your message shows as *delivered*, then *seen*, and only after her wait do you see her typing. The wait is real. Close the terminal halfway through and her reply is waiting for you the next time you open her, stamped with the time she sent it.
+
+The quick pace keeps every decision and divides each wait by ten, for when you're trying her out.
+
+### She can leave you on read
+
+Silence is one of the choices she makes, not an error. She almost always answers, even if it's cold. But "you're so talented" from someone who looked at her painting for four seconds might get a *seen* and nothing else. The *seen* stays in the conversation.
+
+### She won't just agree with you
+
+Her reaction is settled before any wording exists. A first model call is her private, honest reaction: whether to answer, how long to wait, what she makes of you now, and anything you told her before that comes to mind. A second call only puts that into her voice, as a few short lowercase messages. No later step softens it to please you. Push a bad take and she tells you it's bad, and why. Flattery buys nothing.
+
+`/xray` lets you watch the first step. She doesn't know you can see it.
+
+### She remembers you
+
+The concrete things you mention, like a new job, your heater finally getting fixed or your mom visiting, become memories she can bring up days later. After each night the day is reread, by a stronger model when your provider has one, and how she sees you is rewritten: what you're like, what's still unresolved between you, and how close you've become. There are no affection points and no streaks.
+
+### She reaches out when something real moves her
+
+Her day has moments when she'd want to tell someone something. Once you're close enough, she may message you first. It's never to fill a silence or to be liked, and strangers don't get those messages. A gate that makes no model call keeps her from spamming you, and she waits until a conversation has gone quiet before speaking up.
+
+### You earn her
+
+She starts as a stranger. Over days she might become a friend and, much later, something more. Each night the whole day is weighed together. You can't farm a counter, and things can go backwards. You never see a level, only how she talks to you.
+
+## How she works
 
 ```mermaid
 flowchart LR
-    U[Telegram message] --> T[Debounce and per-chat lock]
-    T --> C[Assemble context]
-    M[(Per-user Markdown)] --> C
-    W[World state and clock] --> C
-    C --> S1[Step 1: character judgment]
-    S1 --> D{Reply?}
-    D -->|Yes| S2[Step 2: voice and bubbles]
-    D -->|No| X[Trace silence]
-    S2 --> Send[Telegram delivery]
-    Send --> P[Persist delivered reply and trace]
-    N[Nightly settlement] --> M
+    You([you]) --> Merge[messages merged<br>while you're still typing]
+    Merge --> Ctx[context: her day, her mood,<br>what she knows about you]
+    Day[(her day<br>written each morning)] --> Ctx
+    Mem[(memories, impressions,<br>what's unresolved)] --> Ctx
+    Ctx --> Think[Step 1 · she thinks<br>private reaction, reply or not,<br>how long to wait]
+    Think -->|leave it| Seen[seen]
+    Think -->|answer| Speak[Step 2 · she speaks<br>short messages in her voice]
+    Speak --> Wait[she waits as long<br>as she decided] --> Typing[typing…] --> Delivered([her messages])
+    Night[every night: a stronger model<br>rereads the day] --> Mem
+    Beats[moments in her day<br>she'd want to share] --> Gate{close enough?<br>quiet right now?} --> Think
 ```
 
-The core depends on a small `ChatModel` interface. A deterministic fake and an OpenAI-compatible adapter share that contract, allowing storage, scheduling, failure handling, and transport behavior to be exercised without API credentials. Evaluation code is separate from the production turn pipeline.
+| The hard part | What usually happens | What Wren does | Where |
+| --- | --- | --- | --- |
+| Agreeing to please | Judgment and wording happen in one pass, and the agreeable wording wins. | Her reaction is fixed in a private first call. The second call only voices it. | [`step1.py`](src/wren/core/step1.py), [`step2.py`](src/wren/core/step2.py), [`prompts/`](src/wren/prompts/) |
+| Replying instantly | The model answers as fast as it can, so every reply is instant. | Step 1 decides the delay. The terminal and Telegram both wait it out before typing. | [`cli/engine.py`](src/wren/cli/engine.py), [`bot/handlers.py`](src/wren/bot/handlers.py) |
+| No life outside the chat | Nothing happens between your messages. | She writes her day each morning, and the current hour shapes each reply. | [`life_sim.py`](src/wren/core/life_sim.py), [`world.py`](src/wren/core/world.py) |
+| Forgetting you | A sliding window of the transcript. | Tagged memories, daily impressions and a nightly reflection by a stronger model. | [`storage.py`](src/wren/core/storage.py), [`settlement.py`](src/wren/core/settlement.py) |
+| Relationship as a score | Points invite grinding. | A hidden stage plus a prose account of you two, judged nightly, able to go backwards. | [`settlement.py`](src/wren/core/settlement.py) |
+| Proactive spam | Timers fire messages. | A model-free gate (closeness, budget, time window, not mid-conversation), then she decides if the urge is real. | [`proactive.py`](src/wren/core/proactive.py) |
+| "You can tell it's an AI" | Format checks pass while the replies read flat. | An aliveness eval: a strong judge looks for missing emotion, no edge, and generic sweetness. | [`eval/`](src/wren/eval/), [`EVAL_spec.md`](EVAL_spec.md) |
 
-## Review the engineering
+Everything about you two is plain Markdown in a folder you can open (`~/.wren/data/users/`): what she remembers, today's impressions, how she sees you, and a JSONL trace of every turn. The world she lives in, today's and yesterday's day, is kept apart from any user's files, and no conversation can write to it. More in [ARCHITECTURE.md](ARCHITECTURE.md).
 
-| Area | Code and tests worth opening |
-| --- | --- |
-| Two-stage orchestration and delivery failures | [`pipeline.py`](src/wren/core/pipeline.py), [`test_pipeline_trace.py`](tests/test_pipeline_trace.py), [`test_bot_handlers.py`](tests/test_bot_handlers.py) |
-| User isolation, deletion, and atomic storage | [`storage.py`](src/wren/core/storage.py), [`atomicio.py`](src/wren/core/atomicio.py), [`test_isolation.py`](tests/test_isolation.py) |
-| Background jobs sharing the live-turn lock | [`scheduler.py`](src/wren/bot/scheduler.py), [`test_settle_concurrency.py`](tests/test_settle_concurrency.py), [`test_proactive_scheduler.py`](tests/test_proactive_scheduler.py) |
-| Model substitution and offline testing | [`model/`](src/wren/model/), [`test_model_registry.py`](tests/test_model_registry.py), [`conftest.py`](tests/conftest.py) |
-| Experience evaluation | [`eval/`](src/wren/eval/), [`eval/corpus/`](eval/corpus/), [`EVAL_spec.md`](EVAL_spec.md) |
-| Operational visibility and recovery | [`ops/`](src/wren/ops/), [`test_web.py`](tests/test_web.py), [`test_backup_encryption.py`](tests/test_backup_encryption.py), [`test_restore_safety.py`](tests/test_restore_safety.py) |
-
-Generated output and delivered output are treated separately: Telegram handlers persist the visible reply only after sending succeeds. Per-user traces retain stage and failure information for diagnosis. Metrics use salted identifiers; the local operations viewer has a token-authentication gate and can inspect sensitive traces, so it is an operator tool.
-
-## Run the offline checks
-
-Requires Python 3.11+ and [uv](https://github.com/astral-sh/uv). Dependency installation needs network access; the following test run uses fake models and mocked Telegram transport.
+## On Telegram
 
 ```bash
-git clone https://github.com/Leonxu6/Wren.git
-cd Wren
+wren telegram
+```
+
+Paste a bot token from [@BotFather](https://t.me/BotFather) and she runs as your own bot on your machine. The brain and the timing are the same. Telegram adds one thing: she can reach you while the terminal is closed, for as long as the bot runs. For a server deployment, see the [runbook](docs/RUNBOOK.md).
+
+## Honest status
+
+- **Her voice depends on the model.** Cheap models can go flat. On `deepseek-v4-flash`, indirect recall is a known weak spot: it won't connect "i'm sore" to the running you mentioned last week. Stronger models do this better.
+- **Tests prove behavior, not soul.** 412 offline tests cover the pipeline, timing, storage, scheduling and failure handling. Whether she feels alive is judged separately with real models (`wren-aliveness`, `wren-multiturn`).
+- **Not every arc is built yet.** The late-night vulnerability arc exists only as a gate (level-gated, with right and wrong responses); there's no dedicated breakdown and recovery engine.
+- **One person, one machine.** The terminal app is single-user, and the bot targets a single instance. Neither is a hosted service.
+- **For adults.** Her content can get suggestive, never explicit, and she says plainly that she's an AI.
+
+## For developers
+
+```bash
+git clone https://github.com/Leonxu6/Wren.git && cd Wren
 uv sync --locked
-
-WREN_FAKE_MODEL=1 uv run pytest -q
-uv run ruff check .
-uv run mypy src
+WREN_FAKE_MODEL=1 uv run pytest -q     # offline: no key, fake model, temp folders
+uv run ruff check . && uv run mypy src
+uv run wren                             # the terminal app from the checkout
 ```
 
-No `.env`, bot token, or model API key is needed for these checks. Tests isolate user and world data in temporary directories. A focused starting point is:
+Real-model evaluation, which contacts your provider and costs money:
 
 ```bash
-WREN_FAKE_MODEL=1 uv run pytest -q \
-  tests/test_pipeline_trace.py tests/test_isolation.py \
-  tests/test_proactive_scheduler.py tests/test_settle_concurrency.py
+uv run wren-aliveness --quick    # three ways a reply gives itself away as AI, judged by a strong model
+uv run wren-multiturn --quick    # a week of simulated conversation against scripted player types
+uv run wren-harness --quick      # single-turn voice checks
 ```
 
-Passing fake-model tests demonstrates software behavior, not dialogue quality.
+Docs: [product brief](PRD_product.md) · [architecture](ARCHITECTURE.md) · [evaluation](EVAL_spec.md) · [runbook](docs/RUNBOOK.md) · [backlog](docs/backlog.md)
 
-## Run a connected bot or evaluation
-
-Copy `.env.example` to `.env` and configure a compatible model endpoint, `WREN_API_KEY`, and `TELEGRAM_BOT_TOKEN`. Review the [runbook](docs/RUNBOOK.md) before exposing a bot: owner-only debug commands, rate limits, model-call budgets, metrics salt, viewer authentication, and backup handling are deployment concerns.
-
-```bash
-uv run wren-bot
-
-# Separate, paid model-evaluation runs:
-uv run wren-harness --quick --reps 2 --no-bakeoff
-uv run wren-multiturn --quick
-uv run wren-aliveness --quick
-```
-
-These commands contact external services. The example model names are repository configuration choices, not a guarantee of current provider availability. `/delete` removes the user's local conversation state; live data and credentials should never be committed.
-
-## What is still open
-
-- **Experience quality:** fake-model tests cannot validate voice, emotional consistency, or long-term relationship quality. The [historical Phase 0 report](docs/p0_verdict.md) explicitly invalidates its earlier full evaluation matrix after prompt changes; it is not a current benchmark.
-- **Memory quality:** indirect recall remains a documented weak point of the cheaper model configuration. Retrieval scaffolding working does not mean the model reliably makes the right association.
-- **Narrative depth:** level-gated vulnerability exists, but Phase 7 has no dedicated breakdown/recovery engine.
-- **Deployment scale:** the Markdown store and in-process locks target a single application instance. Horizontal scaling requires a different concurrency/storage boundary.
-- **Product validation:** audience size and subscription ideas in the product brief are targets, not achieved results.
-
-## Stack and attribution
-
-Python · python-telegram-bot · OpenAI Python SDK / compatible model APIs · Flask · DuckDB · pytest · Ruff · mypy
-
-Wren's application logic, character design, prompts, evaluation corpus, and operating workflow live in this repository. Telegram transport is provided by [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot); model inference is supplied by the configured external provider. The project does not train its own foundation model.
-
-## 中文概述
-
-Wren 是一个通过 Telegram 交互的英文 AI 角色与关系模拟项目。产品关注的是：怎样让角色拥有稳定的性格、自己的生活、跨天记忆，以及拒绝和表达不同意见的能力。
-
-实现覆盖了「先判断、再表达」的双阶段模型调用、按用户隔离的 Markdown 记忆、世界状态、主动消息、夜间关系更新、离线测试和运维工具。仓库同时保留产品取舍与评测边界：离线测试通过不等于角色体验优秀，历史评测不等于当前效果，商业目标也不等于已经取得的用户或营收成果。
+Built with Python, [prompt-toolkit](https://github.com/prompt-toolkit/python-prompt-toolkit), [python-telegram-bot](https://github.com/python-telegram-bot/python-telegram-bot) and the OpenAI Python SDK against any compatible API. Wren doesn't train a model. Her character, prompts, world and evaluation all live in this repository.
