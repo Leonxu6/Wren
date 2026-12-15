@@ -36,8 +36,8 @@ FPS = 10
 HOLD = 2.5  # 静止画面最多留几秒
 NOTE_FROM = 4.0  # 剪掉超过这么多秒才标出来
 BURST = 0.03  # 间隔小于这个的输出算同一次重绘
-GIF_WIDTH = 880
-GIF_COLORS = 160
+GIF_WIDTH = 800
+GIF_COLORS = 128
 STILLS = ("setup", "chat", "xray", "day", "away")
 
 
