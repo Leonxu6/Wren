@@ -22,7 +22,7 @@
 <img alt="跑在终端里" src="https://img.shields.io/badge/runs%20in-your%20terminal-F4A261">
 <img alt="也能上 Telegram" src="https://img.shields.io/badge/also%20on-Telegram-26A5E4?logo=telegram&logoColor=white">
 <img alt="任意 OpenAI 兼容模型" src="https://img.shields.io/badge/models-DeepSeek%20%C2%B7%20OpenAI%20%C2%B7%20Claude%20%C2%B7%20Ollama-9D7CD8">
-<img alt="412 个离线测试" src="https://img.shields.io/badge/tests-412%20passing-7BC47F">
+<img alt="419 个离线测试" src="https://img.shields.io/badge/tests-419%20passing-7BC47F">
 
 </div>
 
@@ -133,7 +133,7 @@ wren telegram
 ## 实话实说
 
 - **她的语气取决于模型。** 便宜的模型会变平。在 `deepseek-v4-flash` 上，间接召回是已知短板：它连不上 "i'm sore" 和你上周说开始跑步了。更强的模型好得多。
-- **测试证明行为，证明不了灵魂。** 412 个离线测试覆盖管线、时机、存储、调度和出错处理。她像不像活人，另外用真模型评(`wren-aliveness`、`wren-multiturn`)。
+- **测试证明行为，证明不了灵魂。** 419 个离线测试覆盖管线、时机、存储、调度和出错处理。她像不像活人，另外用真模型评(`wren-aliveness`、`wren-multiturn`)。
 - **不是每段关系弧都做完了。** 深夜脆弱那一段目前只有闸门(按关系阶段解锁，对的回应和错的回应走不同分支)，没有专门的崩溃与恢复引擎。
 - **一个人，一台机器。** 终端版是单用户的，bot 也按单实例设计，都不是托管服务。
 - **仅限成年人。** 内容最多到暧昧暗示，绝不露骨；她也会直说自己是 AI。

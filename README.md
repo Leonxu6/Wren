@@ -22,7 +22,7 @@ and doesn't reply the second you hit send. Sometimes she doesn't reply at all.
 <img alt="Runs in your terminal" src="https://img.shields.io/badge/runs%20in-your%20terminal-F4A261">
 <img alt="Also on Telegram" src="https://img.shields.io/badge/also%20on-Telegram-26A5E4?logo=telegram&logoColor=white">
 <img alt="Any OpenAI-compatible model" src="https://img.shields.io/badge/models-DeepSeek%20%C2%B7%20OpenAI%20%C2%B7%20Claude%20%C2%B7%20Ollama-9D7CD8">
-<img alt="412 offline tests" src="https://img.shields.io/badge/tests-412%20passing-7BC47F">
+<img alt="419 offline tests" src="https://img.shields.io/badge/tests-419%20passing-7BC47F">
 
 </div>
 
@@ -131,7 +131,7 @@ Paste a bot token from [@BotFather](https://t.me/BotFather) and she runs as your
 ## Honest status
 
 - **Her voice depends on the model.** Cheap models can go flat. On `deepseek-v4-flash`, indirect recall is a known weak spot: it won't connect "i'm sore" to the running you mentioned last week. Stronger models do this better.
-- **Tests prove behavior, not soul.** 412 offline tests cover the pipeline, timing, storage, scheduling and failure handling. Whether she feels alive is judged separately with real models (`wren-aliveness`, `wren-multiturn`).
+- **Tests prove behavior, not soul.** 419 offline tests cover the pipeline, timing, storage, scheduling and failure handling. Whether she feels alive is judged separately with real models (`wren-aliveness`, `wren-multiturn`).
 - **Not every arc is built yet.** The late-night vulnerability arc exists only as a gate (level-gated, with right and wrong responses); there's no dedicated breakdown and recovery engine.
 - **One person, one machine.** The terminal app is single-user, and the bot targets a single instance. Neither is a hosted service.
 - **For adults.** Her content can get suggestive, never explicit, and she says plainly that she's an AI.
