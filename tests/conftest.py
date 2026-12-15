@@ -2,7 +2,8 @@
 
 from __future__ import annotations
 
-from collections.abc import Callable
+import os
+from collections.abc import Callable, Iterator
 from pathlib import Path
 from typing import Any
 from unittest.mock import AsyncMock, MagicMock
@@ -10,6 +11,15 @@ from unittest.mock import AsyncMock, MagicMock
 import pytest
 
 from wren.model.base import ChatMessage
+
+
+@pytest.fixture(autouse=True)
+def _restore_environ() -> Iterator[None]:
+    """`wren` CLI 的 home.activate / 向导会直接写 os.environ:每个测试后整份还原,互不串味。"""
+    saved = dict(os.environ)
+    yield
+    os.environ.clear()
+    os.environ.update(saved)
 
 
 @pytest.fixture(autouse=True)
@@ -23,6 +33,10 @@ def _force_fake(monkeypatch: pytest.MonkeyPatch, tmp_path: Path) -> None:
     monkeypatch.delenv("TELEGRAM_BOT_TOKEN", raising=False)
     monkeypatch.setenv("WREN_ALLOW_DEV_METRICS_SALT", "1")
     monkeypatch.setenv("WREN_WORLD_ROOT", str(tmp_path / "world"))
+    # `wren` CLI 的家(~/.wren):测试绝不读写真实 home 里的 config.env / 对话
+    monkeypatch.setenv("WREN_HOME", str(tmp_path / "wren-home"))
+    for key in ("WREN_PACE", "WREN_REPLY_DELAY_SCALE", "WREN_PROVIDER", "WREN_XRAY"):
+        monkeypatch.delenv(key, raising=False)
 
 @pytest.fixture
 def data_root(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> Path:
