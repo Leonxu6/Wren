@@ -26,7 +26,14 @@ and doesn't reply the second you hit send. Sometimes she doesn't reply at all.
 
 </div>
 
-<br>
+<p align="center">
+  <picture>
+    <source media="(prefers-reduced-motion: reduce)" srcset="docs/media/chat.png">
+    <img src="docs/media/wren-tour.gif" alt="A real first run of wren: the opening animation, setup, a first conversation in which she pushes back, then closing the terminal and finding her reply waiting" width="800">
+  </picture>
+  <br>
+  <sub>A real session on <code>deepseek-v4-flash</code>. Your side is scripted; every word of hers is what the model said. Most of it runs on the quick pace, which divides her waits by ten. For the last message it switches to real pace and closes the terminal, and her answer is waiting when wren opens again. Still stretches are cut to 2.5 s, and any cut of 4 s or more is labelled in the title bar. <a href="docs/media/wren-tour.mp4">Full-quality MP4</a></sub>
+</p>
 
 AI companions tend to answer in half a second, agree with everything you say, forget you by tomorrow and have no life outside your chat window. Wren is built against each of those habits.
 
@@ -64,11 +71,19 @@ Inside the chat there are only a few commands, because it's meant to be a conver
 
 Each day she writes out her own day, hour by hour: the coffee-shop shift, the studio, the canvas that isn't working, the hours after midnight when she can't sleep. No timetable is copied in. She writes it from her ongoing life threads and from yesterday, so no two days have the same shape. The status bar under the chat shows her time in Brooklyn and what she's doing right now. Whatever she's in the middle of colors how she talks to you: the same message lands differently at 8 a.m. on her way to a shift than at 1 a.m. when she can't sleep.
 
+<p align="center">
+  <img src="docs/media/day.png" alt="/day in wren: her Tuesday hour by hour, with the coffee-shop shift she is in right now shown in full, and her mood" width="720">
+</p>
+
 ### She takes her time
 
 Before she says a word, she privately decides whether to answer and how long to sit on it: a few seconds, or ten minutes. Your message shows as *delivered*, then *seen*, and only after her wait do you see her typing. The wait is real. Close the terminal halfway through and her reply is waiting for you the next time you open her, stamped with the time she sent it.
 
 The quick pace keeps every decision and divides each wait by ten, for when you're trying her out.
+
+<p align="center">
+  <img src="docs/media/away.png" alt="Reopening wren: the reply she sent while the terminal was closed waits under 'while you were away', stamped with her time" width="720">
+</p>
 
 ### She can leave you on read
 
@@ -79,6 +94,10 @@ Silence is one of the choices she makes, not an error. She almost always answers
 Her reaction is settled before any wording exists. A first model call is her private, honest reaction: whether to answer, how long to wait, what she makes of you now, and anything you told her before that comes to mind. A second call only puts that into her voice, as a few short lowercase messages. No later step softens it to please you. Push a bad take and she tells you it's bad, and why. Flattery buys nothing.
 
 `/xray` lets you watch the first step. She doesn't know you can see it.
+
+<p align="center">
+  <img src="docs/media/xray.png" alt="/xray in wren: her private thoughts and her decision (answer, after 35 seconds) above the messages she sent" width="720">
+</p>
 
 ### She remembers you
 
