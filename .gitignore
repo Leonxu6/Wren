@@ -37,3 +37,6 @@ data/*.duckdb.wal
 *.vps
 RUN.md.vps
 W8*.md.vps
+
+# ===== README 演示素材的录制中间产物(录像、临时 WREN_HOME)=====
+scripts/demo/out/
