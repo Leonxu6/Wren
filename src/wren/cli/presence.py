@@ -68,6 +68,11 @@ def current_block(blocks: list[Block], now: datetime) -> Block | None:
     return None
 
 
+def first_sentence(text: str) -> str:
+    """头一句(只在句号 / 分号 / 问号处断;破折号后面的半句留着)。"""
+    return re.split(r"(?<=[.;!?])\s", " ".join(text.split()), maxsplit=1)[0].strip()
+
+
 def short_activity(text: str, limit: int = 46) -> str:
     """一段日程 → 状态栏短语:头一句、小写、去尾标点;还长就先在逗号处断,再按词截断。"""
     first = _SENTENCE_END.split(text.strip(), maxsplit=1)[0].strip().rstrip(".,;:!").lower()

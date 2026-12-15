@@ -48,6 +48,19 @@ def test_day_panel_marks_where_she_is_now() -> None:
     assert lines[-1].strip() == "└ she doesn't know you can see this."
 
 
+def test_day_panel_keeps_long_days_to_one_line_a_block() -> None:
+    long_day = TODAY.replace(
+        "studio, staring down the big canvas.",
+        "studio. radiator knocking, north light gone grey, hands stiff. i've got a canvas up that "
+        "i've been avoiding for three weeks, and i put in two hours of not-quite-touching it.",
+    )
+    at_nine = datetime(2026, 12, 15, 21, 40, tzinfo=ET)  # 此刻不在画室那段
+    lines = [plain(ln) for ln in chat_ui.day_panel(long_day, at_nine, 80, "none")]
+    studio = [ln for ln in lines if "13:00–19:00" in ln]
+    assert len(studio) == 1 and studio[0].rstrip().endswith("studio")
+    assert all(chat_ui.cells(ln) <= 80 for ln in lines)
+
+
 def test_error_block_wraps_instead_of_breaking_words() -> None:
     text = "couldn't reach her model: parse_bubbles returned empty (malformed JSON or wrong schema)"
     lines = [plain(ln) for ln in chat_ui.error_block(text, 60, "none")]

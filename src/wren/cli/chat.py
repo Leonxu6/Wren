@@ -199,11 +199,13 @@ def day_panel(today_md: str, now: datetime, width: int, mode: ColorMode) -> list
     for b in blocks:
         on = b is current
         span = f"{b.start}–{b.end}"
-        for i, ln in enumerate(wrap(b.text, inner)):
+        # 一段一行(她写的日程常是一整段话);只有她此刻这段整段展开
+        lines = wrap(b.text, inner) if on else [presence.short_activity(b.text, inner)]
+        for i, ln in enumerate(lines):
             mark = paint("▸ " if on and i == 0 else "  ", theme.AMBER, mode)
             when = paint(f"{span:<12}" if i == 0 else " " * 12, theme.AMBER if on else theme.FAINT, mode)
             out.append(f"  {bar} {mark}{when}{paint(ln, theme.INK if on else theme.MUTED, mode)}")
-    feel = presence.mood(today_md)
+    feel = presence.first_sentence(presence.mood(today_md))
     if feel:
         out.append(f"  {bar}")
         for i, ln in enumerate(wrap(feel, inner + 2)):
