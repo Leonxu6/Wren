@@ -9,6 +9,7 @@ dependencies = [
     "pyyaml>=6",
     "python-dotenv>=1",
     "flask>=3.0",  # W8 viewer(运维平台,绑 127.0.0.1 + SSH 隧道);仅 wren-view 用,不进 bot/metrics 热路径
+    "prompt-toolkit>=3.0.48",  # `wren` CLI:方向键向导 / 聊天输入 + 状态栏(无其它 TUI 依赖,画面是手写 ANSI)
 ]
 
 [project.scripts]
